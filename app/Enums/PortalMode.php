@@ -7,6 +7,7 @@ enum PortalMode: string
     case Open = 'open';
     case Restricted = 'restricted';
     case Hybrid = 'hybrid';
+    case Payment = 'payment';
 
     /**
      * Whether this mode allows unauthenticated / guest access at all.
@@ -14,7 +15,7 @@ enum PortalMode: string
     public function allowsGuest(): bool
     {
         return match ($this) {
-            self::Open, self::Hybrid => true,
+            self::Open, self::Hybrid, self::Payment => true,
             self::Restricted => false,
         };
     }
@@ -26,7 +27,18 @@ enum PortalMode: string
     {
         return match ($this) {
             self::Restricted, self::Hybrid => true,
-            self::Open => false,
+            self::Open, self::Payment => false,
+        };
+    }
+
+    /**
+     * Whether this mode requires payment for access.
+     */
+    public function requiresPayment(): bool
+    {
+        return match ($this) {
+            self::Payment => true,
+            self::Open, self::Restricted, self::Hybrid => false,
         };
     }
 
@@ -39,6 +51,7 @@ enum PortalMode: string
             self::Open => 'guest',
             self::Restricted => 'member_login',
             self::Hybrid => 'choice',
+            self::Payment => 'payment',
         };
     }
 
@@ -51,6 +64,7 @@ enum PortalMode: string
             self::Open => AuthenticationMode::GuestOnly,
             self::Restricted => AuthenticationMode::MemberOnly,
             self::Hybrid => AuthenticationMode::AdPlusLogin,
+            self::Payment => AuthenticationMode::Payment,
         };
     }
 
@@ -60,6 +74,7 @@ enum PortalMode: string
             self::Open => 'Open (Guest)',
             self::Restricted => 'Restricted (Members Only)',
             self::Hybrid => 'Hybrid (Guest + Members)',
+            self::Payment => 'Payment (Voucher Purchase)',
         };
     }
 }

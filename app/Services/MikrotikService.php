@@ -51,7 +51,7 @@ class MikrotikService
         $this->writeWord('/login');
         $response = $this->readResponse();
 
-        if (isset($response['!trap'])) {
+        if ($this->hasTrap($response)) {
             Log::error('MikroTik login failed', ['response' => $response]);
             $this->disconnect();
             return false;
@@ -100,7 +100,106 @@ class MikrotikService
         }
 
         $length = strlen($word);
-        fwrite($this->socket, pack('N', $length) . $word);
+        fwrite($this->socket, $this->encodeLength($length) . $word);
+    }
+
+    /**
+     * Encode MikroTik API word length using the variable-length header format.
+     */
+    protected function encodeLength(int $length): string
+    {
+        if ($length < 0x80) {
+            return chr($length);
+        }
+
+        if ($length < 0x4000) {
+            return chr(($length >> 8) | 0x80) . chr($length & 0xFF);
+        }
+
+        if ($length < 0x200000) {
+            return chr(($length >> 16) | 0xC0) . chr(($length >> 8) & 0xFF) . chr($length & 0xFF);
+        }
+
+        if ($length < 0x10000000) {
+            return chr(($length >> 24) | 0xE0) . chr(($length >> 16) & 0xFF) . chr(($length >> 8) & 0xFF) . chr($length & 0xFF);
+        }
+
+        return chr(0xF0) . chr(($length >> 24) & 0xFF) . chr(($length >> 16) & 0xFF) . chr(($length >> 8) & 0xFF) . chr($length & 0xFF);
+    }
+
+    /**
+     * Decode the MikroTik API variable-length word header.
+     */
+    protected function readLength(): ?int
+    {
+        if (! $this->socket) {
+            return null;
+        }
+
+        $firstByte = fread($this->socket, 1);
+
+        if ($firstByte === '' || $firstByte === false) {
+            return null;
+        }
+
+        $first = ord($firstByte);
+
+        if (($first & 0x80) === 0x00) {
+            return $first;
+        }
+
+        if (($first & 0xC0) === 0x80) {
+            $bytes = $this->readBytes(1);
+            return $bytes === null ? null : (($first & ~0xC0) << 8) + ord($bytes[0]);
+        }
+
+        if (($first & 0xE0) === 0xC0) {
+            $bytes = $this->readBytes(2);
+            return $bytes === null ? null : (($first & ~0xE0) << 16) + (ord($bytes[0]) << 8) + ord($bytes[1]);
+        }
+
+        if (($first & 0xF0) === 0xE0) {
+            $bytes = $this->readBytes(3);
+            return $bytes === null ? null : (($first & ~0xF0) << 24) + (ord($bytes[0]) << 16) + (ord($bytes[1]) << 8) + ord($bytes[2]);
+        }
+
+        $bytes = $this->readBytes(4);
+        return $bytes === null ? null : (ord($bytes[0]) << 24) + (ord($bytes[1]) << 16) + (ord($bytes[2]) << 8) + ord($bytes[3]);
+    }
+
+    /**
+     * Read an exact number of bytes from the socket.
+     */
+    protected function readBytes(int $length): ?string
+    {
+        $buffer = '';
+
+        while (strlen($buffer) < $length && $this->socket) {
+            $chunk = fread($this->socket, $length - strlen($buffer));
+
+            if ($chunk === '' || $chunk === false) {
+                return null;
+            }
+
+            $buffer .= $chunk;
+        }
+
+        return strlen($buffer) === $length ? $buffer : null;
+    }
+
+    protected function hasTrap(array $response): bool
+    {
+        if (isset($response['!trap'])) {
+            return true;
+        }
+
+        foreach ($response as $item) {
+            if (is_array($item) && isset($item['!trap'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -116,13 +215,11 @@ class MikrotikService
         $currentItem = [];
 
         while (true) {
-            $lengthHeader = fread($this->socket, 4);
+            $length = $this->readLength();
 
-            if (strlen($lengthHeader) < 4) {
+            if ($length === null) {
                 break;
             }
-
-            $length = unpack('N', $lengthHeader)[1];
 
             if ($length == 0) {
                 if (! empty($currentItem)) {
@@ -136,7 +233,11 @@ class MikrotikService
                 break;
             }
 
-            $word = fread($this->socket, $length);
+            $word = $this->readBytes($length);
+
+            if ($word === null) {
+                break;
+            }
 
             if ($word === '!done') {
                 if (! empty($currentItem)) {
@@ -205,7 +306,7 @@ class MikrotikService
     {
         try {
             $response = $this->executeCommand(['/system/resource/print']);
-            return ! isset($response['!trap']);
+            return ! $this->hasTrap($response);
         } catch (Exception $e) {
             Log::error('MikroTik test connection failed', ['error' => $e->getMessage()]);
             return false;
@@ -280,7 +381,7 @@ class MikrotikService
 
         $response = $this->executeCommand($command);
 
-        return ! isset($response['!trap']);
+        return ! $this->hasTrap($response);
     }
 
     /**
@@ -297,7 +398,7 @@ class MikrotikService
 
         $response = $this->executeCommand($command);
 
-        return ! isset($response['!trap']);
+        return ! $this->hasTrap($response);
     }
 
     /**
@@ -310,7 +411,7 @@ class MikrotikService
 
         $response = $this->executeCommand($command);
 
-        return ! isset($response['!trap']);
+        return ! $this->hasTrap($response);
     }
 
     /**
@@ -335,7 +436,7 @@ class MikrotikService
 
         $response = $this->executeCommand($command);
 
-        if (isset($response['!trap'])) {
+        if ($this->hasTrap($response)) {
             // User might already exist, try to update
             $updateCommand = ['/ip/hotspot/user/set'];
             $updateCommand[] = '=numbers=' . $username;
@@ -345,7 +446,7 @@ class MikrotikService
 
             $response = $this->executeCommand($updateCommand);
 
-            if (isset($response['!trap'])) {
+            if ($this->hasTrap($response)) {
                 Log::error('MikroTik authorizeUser failed', ['response' => $response]);
                 return false;
             }
@@ -359,7 +460,7 @@ class MikrotikService
 
         $activeResponse = $this->executeCommand($activeCommand);
 
-        return ! isset($activeResponse['!trap']);
+        return ! $this->hasTrap($activeResponse);
     }
 
     /**
@@ -382,7 +483,7 @@ class MikrotikService
 
                 $response = $this->executeCommand($command);
 
-                return ! isset($response['!trap']);
+                return ! $this->hasTrap($response);
             }
         }
 
@@ -394,7 +495,7 @@ class MikrotikService
 
             $response = $this->executeCommand($command);
 
-            return ! isset($response['!trap']);
+            return ! $this->hasTrap($response);
         }
 
         return false;
@@ -411,7 +512,7 @@ class MikrotikService
 
         $response = $this->executeCommand($command);
 
-        return ! isset($response['!trap']);
+        return ! $this->hasTrap($response);
     }
 
     /**
@@ -433,7 +534,7 @@ class MikrotikService
 
         $response = $this->executeCommand($command);
 
-        return ! isset($response['!trap']);
+        return ! $this->hasTrap($response);
     }
 
     /**
@@ -447,7 +548,7 @@ class MikrotikService
 
         $response = $this->executeCommand($command);
 
-        return ! isset($response['!trap']);
+        return ! $this->hasTrap($response);
     }
 
     /**
@@ -509,7 +610,7 @@ class MikrotikService
 
         $response = $this->executeCommand($command);
 
-        return ! isset($response['!trap']);
+        return ! $this->hasTrap($response);
     }
 
     /**

@@ -6,15 +6,17 @@ use App\Filament\OrgAdmin\Resources\AdvertisementResource\Pages\CreateAdvertisem
 use App\Filament\OrgAdmin\Resources\AdvertisementResource\Pages\EditAdvertisement;
 use App\Filament\OrgAdmin\Resources\AdvertisementResource\Pages\ListAdvertisements;
 use App\Models\Advertisement;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Tables\Actions\BulkActionGroup;
-use Filament\Tables\Actions\DeleteBulkAction;
-use Filament\Tables\Actions\EditAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -70,10 +72,23 @@ class AdvertisementResource extends Resource
                             'draft'    => 'Draft',
                         ]),
 
-                    TextInput::make('file_path')
+                    FileUpload::make('file_path')
                         ->required()
-                        ->label('File Path / URL')
-                        ->maxLength(500)
+                        ->label('Ad Media')
+                        ->disk('public')
+                        ->directory(fn () => 'organizations/'.auth()->user()?->organization_id.'/advertisements')
+                        ->acceptedFileTypes([
+                            'image/jpeg',
+                            'image/png',
+                            'image/gif',
+                            'image/webp',
+                            'video/mp4',
+                            'video/webm',
+                            'text/html',
+                        ])
+                        ->maxSize(51200)
+                        ->downloadable()
+                        ->openable()
                         ->columnSpanFull(),
 
                     TextInput::make('duration_seconds')
@@ -90,6 +105,12 @@ class AdvertisementResource extends Resource
     {
         return $table
             ->columns([
+                ImageColumn::make('file_path')
+                    ->disk('public')
+                    ->label('Preview')
+                    ->square()
+                    ->toggleable(),
+
                 TextColumn::make('title')
                     ->searchable()
                     ->sortable(),

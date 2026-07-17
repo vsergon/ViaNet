@@ -2,18 +2,21 @@
 
 namespace App\Filament\OrgAdmin\Resources;
 
+use App\Filament\OrgAdmin\Resources\OrganizationSettingsResource\Pages\CreateOrganizationSettings;
 use App\Filament\OrgAdmin\Resources\OrganizationSettingsResource\Pages\EditOrganizationSettings;
 use App\Filament\OrgAdmin\Resources\OrganizationSettingsResource\Pages\ListOrganizationSettings;
 use App\Models\OrganizationSetting;
 use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Tables\Actions\EditAction;
+use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -62,6 +65,7 @@ class OrganizationSettingsResource extends Resource
                             'open'       => 'Open — Guest access allowed',
                             'restricted' => 'Restricted — Members only',
                             'hybrid'     => 'Hybrid — Guest and Members',
+                            'payment'    => 'Payment — Voucher purchase required',
                         ])
                         ->live(),
 
@@ -74,6 +78,8 @@ class OrganizationSettingsResource extends Resource
                             'ad_only'       => 'Ad Only',
                             'member_login'  => 'Member Login',
                             'ad_plus_login' => 'Ad + Login',
+                            'payment'       => 'Payment Only',
+                            'payment_plus_ad' => 'Payment + Ad (Discount)',
                         ]),
 
                     TextInput::make('session_duration_minutes')
@@ -110,6 +116,26 @@ class OrganizationSettingsResource extends Resource
             Section::make('Branding')
                 ->columns(2)
                 ->schema([
+                    FileUpload::make('logo')
+                        ->label('Portal Logo')
+                        ->disk('public')
+                        ->directory(fn () => 'organizations/'.auth()->user()?->organization_id.'/branding')
+                        ->image()
+                        ->imageEditor()
+                        ->maxSize(2048)
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'])
+                        ->helperText('Recommended: transparent PNG or SVG. Max 2 MB.'),
+
+                    FileUpload::make('banner')
+                        ->label('Portal Banner')
+                        ->disk('public')
+                        ->directory(fn () => 'organizations/'.auth()->user()?->organization_id.'/branding')
+                        ->image()
+                        ->imageEditor()
+                        ->maxSize(5120)
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                        ->helperText('Recommended: wide image for the captive portal header. Max 5 MB.'),
+
                     ColorPicker::make('primary_color')
                         ->label('Primary Color'),
 
@@ -123,6 +149,12 @@ class OrganizationSettingsResource extends Resource
     {
         return $table
             ->columns([
+                ImageColumn::make('logo')
+                    ->disk('public')
+                    ->label('Logo')
+                    ->square()
+                    ->toggleable(),
+
                 TextColumn::make('portal_mode')
                     ->label('Portal Mode')
                     ->badge()
@@ -130,6 +162,7 @@ class OrganizationSettingsResource extends Resource
                         'open'       => 'success',
                         'hybrid'     => 'info',
                         'restricted' => 'warning',
+                        'payment'    => 'primary',
                         default      => 'gray',
                     }),
 
@@ -167,6 +200,7 @@ class OrganizationSettingsResource extends Resource
     {
         return [
             'index' => ListOrganizationSettings::route('/'),
+            'create' => CreateOrganizationSettings::route('/create'),
             'edit'  => EditOrganizationSettings::route('/{record}/edit'),
         ];
     }

@@ -60,6 +60,11 @@ class Organization extends Model
         return $this->hasMany(PortalPage::class);
     }
 
+    public function notices(): HasMany
+    {
+        return $this->hasMany(Notice::class);
+    }
+
     public function mediaAssets(): HasMany
     {
         return $this->hasMany(MediaAsset::class);

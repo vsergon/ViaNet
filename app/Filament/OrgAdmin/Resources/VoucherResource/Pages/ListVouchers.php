@@ -3,8 +3,10 @@
 namespace App\Filament\OrgAdmin\Resources\VoucherResource\Pages;
 
 use App\Filament\OrgAdmin\Resources\VoucherResource;
+use App\Models\AccessProfile;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\HtmlString;
 
 class ListVouchers extends ListRecords
 {
@@ -15,7 +17,7 @@ class ListVouchers extends ListRecords
         return [
             Actions\Action::make('generateBulk')
                 ->label('Generate Bulk Vouchers')
-                ->icon('heroicon-document-plus')
+                ->icon('heroicon-o-document-plus')
                 ->form([
                     \Filament\Forms\Components\TextInput::make('count')
                         ->required()
@@ -39,7 +41,10 @@ class ListVouchers extends ListRecords
                         ->default(1)
                         ->label('Device Limit'),
                     \Filament\Forms\Components\Select::make('access_profile_id')
-                        ->relationship('accessProfile', 'name')
+                        ->options(fn () => AccessProfile::query()
+                            ->where('organization_id', auth()->user()?->organization_id)
+                            ->where('status', 'active')
+                            ->pluck('name', 'id'))
                         ->searchable()
                         ->preload()
                         ->label('Access Profile'),
@@ -58,7 +63,9 @@ class ListVouchers extends ListRecords
                         durationMinutes: $data['duration_minutes'],
                         dataLimitMb: $data['data_limit_mb'] ?? null,
                         deviceLimit: $data['device_limit'],
-                        accessProfile: \App\Models\AccessProfile::find($data['access_profile_id'] ?? null),
+                        accessProfile: AccessProfile::query()
+                            ->where('organization_id', $organization->getKey())
+                            ->find($data['access_profile_id'] ?? null),
                         expiresAfterHours: $data['expires_after_hours'] ?? null,
                         generatedBy: auth()->user()->name,
                     );

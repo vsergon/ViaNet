@@ -16,6 +16,8 @@ class Voucher extends Model
         'organization_id',
         'access_profile_id',
         'code',
+        'name',
+        'description',
         'duration_minutes',
         'data_limit_mb',
         'device_limit',
@@ -25,6 +27,14 @@ class Voucher extends Model
         'used_at',
         'generated_by',
         'metadata',
+        'price',
+        'currency',
+        'is_paid_voucher',
+        'is_active_for_purchase',
+        'sort_order',
+        'discount_percentage',
+        'allows_ad_discount',
+        'ad_discount_percentage',
     ];
 
     protected $casts = [
@@ -34,6 +44,13 @@ class Voucher extends Model
         'expires_at' => 'datetime',
         'used_at' => 'datetime',
         'metadata' => 'array',
+        'price' => 'decimal:2',
+        'is_paid_voucher' => 'boolean',
+        'is_active_for_purchase' => 'boolean',
+        'sort_order' => 'integer',
+        'discount_percentage' => 'decimal:2',
+        'allows_ad_discount' => 'boolean',
+        'ad_discount_percentage' => 'decimal:2',
     ];
 
     protected static function booted(): void
@@ -135,5 +152,66 @@ class Voucher extends Model
     public function scopeForOrganization($query, $organizationId)
     {
         return $query->where('organization_id', $organizationId);
+    }
+
+    public function scopeAvailableForPurchase($query)
+    {
+        return $query->where('is_paid_voucher', true)
+                      ->where('is_active_for_purchase', true)
+                      ->where('status', 'active')
+                      ->where(function ($q) {
+                          $q->whereNull('expires_at')
+                            ->orWhere('expires_at', '>', now());
+                      })
+                      ->orderBy('sort_order');
+    }
+
+    public function getFinalPriceAttribute(): float
+    {
+        if (!$this->is_paid_voucher || !$this->price) {
+            return 0;
+        }
+
+        if ($this->discount_percentage) {
+            $discount = ($this->price * $this->discount_percentage) / 100;
+            return max(0, $this->price - $discount);
+        }
+
+        return (float) $this->price;
+    }
+
+    public function getAdDiscountedPriceAttribute(): float
+    {
+        if (!$this->is_paid_voucher || !$this->price || !$this->allows_ad_discount) {
+            return $this->final_price;
+        }
+
+        $discount = ($this->final_price * ($this->ad_discount_percentage ?? 0)) / 100;
+        return max(0, $this->final_price - $discount);
+    }
+
+    public function getFormattedPriceAttribute(): string
+    {
+        return number_format($this->final_price, 2) . ' ' . $this->currency;
+    }
+
+    public function getFormattedAdDiscountedPriceAttribute(): string
+    {
+        return number_format($this->ad_discounted_price, 2) . ' ' . $this->currency;
+    }
+
+    public function isAvailableForPurchase(): bool
+    {
+        return $this->is_paid_voucher &&
+               $this->is_active_for_purchase &&
+               $this->isActive() &&
+               $this->price > 0;
+    }
+
+    public function supportsAdDiscount(): bool
+    {
+        return $this->is_paid_voucher && 
+               $this->allows_ad_discount && 
+               $this->ad_discount_percentage > 0;
     }
 }

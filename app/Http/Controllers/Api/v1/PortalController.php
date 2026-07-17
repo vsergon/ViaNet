@@ -7,22 +7,28 @@ use App\Data\AdCompletionResult;
 use App\Enums\AuthenticationEvent;
 use App\Enums\SessionStatus;
 use App\Http\Controllers\Controller;
+use App\Jobs\DisconnectMikrotikUser;
 use App\Http\Requests\Api\v1\PortalInitializeRequest;
 use App\Http\Requests\Api\v1\PortalLoginRequest;
 use App\Http\Requests\Api\v1\PortalCompleteAdvertisementRequest;
 use App\Http\Requests\Api\v1\PortalAcceptTermsRequest;
 use App\Http\Requests\Api\v1\PortalGrantAccessRequest;
 use App\Http\Requests\Api\v1\PortalTerminateSessionRequest;
+use App\Domains\Portal\PortalBlockRenderer;
+use App\Domains\Portal\PortalService;
 use App\Models\Organization;
 use App\Models\WifiSession;
+use App\Models\Payment;
 use App\Services\AdvertisementService;
 use App\Services\MikrotikService;
 use App\Services\PortalAuthenticationService;
 use App\Services\PortalActivityLogger;
 use App\Services\TermsAcceptanceService;
 use App\Services\WifiSessionService;
+use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class PortalController extends Controller
@@ -34,6 +40,7 @@ class PortalController extends Controller
         protected WifiSessionService $sessionService,
         protected MikrotikService $mikrotikService,
         protected PortalActivityLogger $logger,
+        protected PaymentService $paymentService,
     ) {}
 
     /**
@@ -311,8 +318,7 @@ class PortalController extends Controller
 
         $device = DeviceContext::fromRequest($request);
 
-        // Disconnect from MikroTik
-        $disconnected = $this->mikrotikService->disconnectUser($session);
+        DisconnectMikrotikUser::dispatch($session->getKey());
 
         // Update session end time
         $session->update(['session_end' => now()]);
@@ -349,8 +355,7 @@ class PortalController extends Controller
 
         $this->portalAuthService->logout($session, $device);
 
-        // Disconnect from MikroTik
-        $this->mikrotikService->disconnectUser($session);
+        DisconnectMikrotikUser::dispatch($session->getKey());
 
         // Update session end time
         $session->update(['session_end' => now()]);
@@ -459,18 +464,149 @@ class PortalController extends Controller
             ->firstOrFail();
 
         $settings = $organization->organizationSetting;
+        $portalService = app(PortalService::class);
+        $blockRenderer = app(PortalBlockRenderer::class);
+        $homePage = $portalService->getHomePage($organization);
 
         return response()->json([
             'organization' => [
                 'name' => $organization->name,
+                'slug' => $organization->slug,
                 'logo' => $settings->logo ?? null,
+                'banner' => $settings->banner ?? null,
                 'primary_color' => $settings->primary_color ?? '#0D6EFD',
                 'secondary_color' => $settings->secondary_color ?? '#0A58CA',
             ],
-            'portal_mode' => $settings->portal_mode ?? 'open_access',
-            'authentication_mode' => $settings->authentication_mode ?? 'open_access',
+            'portal_mode' => $settings->portal_mode ?? 'open',
+            'authentication_mode' => $settings->authentication_mode ?? 'guest_only',
             'ad_required' => $settings->ad_required ?? false,
             'session_duration' => $settings->session_duration_minutes ?? 60,
+            'homepage' => [
+                'page_type' => $homePage?->page_type,
+                'blocks' => $blockRenderer->resolveBlocks($homePage?->content, $organization),
+            ],
         ]);
+    }
+
+    /**
+     * Get available vouchers for purchase
+     */
+    public function getAvailableVouchers(Request $request, string $slug): JsonResponse
+    {
+        $organization = Organization::where('slug', $slug)
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        app()->instance('current_organization', $organization);
+
+        $vouchers = $this->paymentService->getAvailableVouchers($organization);
+
+        return response()->json([
+            'success' => true,
+            'vouchers' => $vouchers,
+        ]);
+    }
+
+    /**
+     * Initiate payment for voucher purchase
+     */
+    public function initiatePayment(Request $request, string $slug): JsonResponse
+    {
+        $organization = Organization::where('slug', $slug)
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        app()->instance('current_organization', $organization);
+
+        $validated = $request->validate([
+            'voucher_id' => 'required|uuid',
+            'phone_number' => 'required|string',
+            'use_ad_discount' => 'sometimes|boolean',
+        ]);
+
+        $voucher = \App\Models\Voucher::where('id', $validated['voucher_id'])
+            ->where('organization_id', $organization->id)
+            ->firstOrFail();
+
+        if (!$voucher->isAvailableForPurchase()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Voucher is not available for purchase',
+            ], 400);
+        }
+
+        $useAdDiscount = $validated['use_ad_discount'] ?? false;
+
+        if ($useAdDiscount && !$voucher->supportsAdDiscount()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This voucher does not support ad discount',
+            ], 400);
+        }
+
+        $result = $this->paymentService->initiateVoucherPayment(
+            $voucher,
+            $validated['phone_number'],
+            $organization,
+            null,
+            $useAdDiscount,
+        );
+
+        if (!$result['success']) {
+            return response()->json($result, 400);
+        }
+
+        return response()->json($result);
+    }
+
+    /**
+     * Check payment status
+     */
+    public function checkPaymentStatus(Request $request, string $slug, string $paymentId): JsonResponse
+    {
+        $organization = Organization::where('slug', $slug)
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        app()->instance('current_organization', $organization);
+
+        $payment = Payment::where('id', $paymentId)
+            ->where('organization_id', $organization->id)
+            ->firstOrFail();
+
+        $result = $this->paymentService->checkPaymentStatus($payment);
+
+        return response()->json($result);
+    }
+
+    /**
+     * Complete payment and activate voucher
+     */
+    public function completePayment(Request $request, string $slug, string $paymentId): JsonResponse
+    {
+        $organization = Organization::where('slug', $slug)
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        app()->instance('current_organization', $organization);
+
+        $payment = Payment::where('id', $paymentId)
+            ->where('organization_id', $organization->id)
+            ->firstOrFail();
+
+        $device = DeviceContext::fromRequest($request);
+
+        $result = $this->paymentService->completePaymentAndActivateVoucher(
+            $payment,
+            $device->mac ?? $request->ip(),
+            $device->ipAddress ?? $request->ip(),
+            $device->userAgent ?? 'Unknown',
+        );
+
+        if (!$result['success']) {
+            return response()->json($result, 400);
+        }
+
+        return response()->json($result);
     }
 }

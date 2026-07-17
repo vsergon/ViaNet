@@ -12,15 +12,6 @@ return [
 
     'profiles_sample_rate' => (float) env('SENTRY_PROFILES_SAMPLE_RATE', 0.1),
 
-    'breadcrumbs' => [
-        'logs' => true,
-        'log_level' => 'debug',
-        'sql_queries' => true,
-        'sql_bindings' => true,
-        'queue_info' => true,
-        'command_info' => true,
-    ],
-
     'integrations' => [],
 
     'before_send' => function (\Sentry\Event $event): ?\Sentry\Event {
@@ -33,17 +24,8 @@ return [
         \Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class,
     ],
 
-    'user_attributes' => [
-        'ip_address' => true,
-        'email' => true,
-        'username' => true,
-    ],
-
     'send_default_pii' => false,
 
     'max_request_body_size' => 'medium',
 
-    'stack_trace' => [
-        'context_line_count' => 3,
-    ],
 ];

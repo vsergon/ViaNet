@@ -8,16 +8,19 @@ use App\Filament\SuperAdmin\Resources\OrganizationResource\Pages\ListOrganizatio
 use App\Filament\SuperAdmin\Resources\OrganizationResource\Pages\ViewOrganization;
 use App\Models\Organization;
 use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Tables\Actions\BulkActionGroup;
-use Filament\Tables\Actions\DeleteBulkAction;
-use Filament\Tables\Actions\EditAction;
-use Filament\Tables\Actions\ViewAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -51,6 +54,16 @@ class OrganizationResource extends Resource
                     TextInput::make('name')
                         ->required()
                         ->maxLength(255)
+                        ->columnSpanFull(),
+
+                    FileUpload::make('logo')
+                        ->label('Organization Logo')
+                        ->disk('public')
+                        ->directory('organizations/profile-logos')
+                        ->image()
+                        ->imageEditor()
+                        ->maxSize(2048)
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'])
                         ->columnSpanFull(),
 
                     TextInput::make('slug')
@@ -114,6 +127,10 @@ class OrganizationResource extends Resource
             Section::make('Organization Details')
                 ->columns(3)
                 ->schema([
+                    ImageEntry::make('logo')
+                        ->disk('public')
+                        ->label('Logo')
+                        ->columnSpanFull(),
                     TextEntry::make('name'),
                     TextEntry::make('slug'),
                     TextEntry::make('status')->badge()->color(fn ($state) => match ($state) {
@@ -138,6 +155,12 @@ class OrganizationResource extends Resource
     {
         return $table
             ->columns([
+                ImageColumn::make('logo')
+                    ->disk('public')
+                    ->label('Logo')
+                    ->square()
+                    ->toggleable(),
+
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable(),

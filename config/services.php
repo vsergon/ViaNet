@@ -45,6 +45,7 @@ return [
         'confirmation_url' => env('MPESA_CONFIRMATION_URL'),
         'validation_url' => env('MPESA_VALIDATION_URL'),
         'timeout' => env('MPESA_TIMEOUT', 60),
+        'whitelisted_ips' => array_filter(explode(',', env('MPESA_WHITELISTED_IPS', ''))),
     ],
 
     'sms' => [

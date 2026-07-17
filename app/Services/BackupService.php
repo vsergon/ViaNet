@@ -100,12 +100,12 @@ class BackupService
             // Build mysqldump command
             $command = sprintf(
                 'mysqldump -h %s -P %s -u %s -p%s %s | gzip > /tmp/%s',
-                $host,
-                $port,
-                $username,
-                $password,
-                $database,
-                $filename
+                escapeshellarg($host),
+                escapeshellarg((string) $port),
+                escapeshellarg($username),
+                escapeshellarg($password),
+                escapeshellarg($database),
+                escapeshellarg($filename)
             );
 
             $process = Process::fromShellCommandline($command);
@@ -274,12 +274,12 @@ class BackupService
             // Decompress and restore
             $command = sprintf(
                 'gunzip -c %s | mysql -h %s -P %s -u %s -p%s %s',
-                $localPath,
-                $host,
-                $port,
-                $username,
-                $password,
-                $database
+                escapeshellarg($localPath),
+                escapeshellarg($host),
+                escapeshellarg((string) $port),
+                escapeshellarg($username),
+                escapeshellarg($password),
+                escapeshellarg($database)
             );
 
             $process = Process::fromShellCommandline($command);

@@ -5,14 +5,16 @@ namespace App\Filament\OrgAdmin\Resources;
 use App\Filament\OrgAdmin\Resources\MediaAssetResource\Pages\CreateMediaAsset;
 use App\Filament\OrgAdmin\Resources\MediaAssetResource\Pages\ListMediaAssets;
 use App\Models\MediaAsset;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Tables\Actions\BulkActionGroup;
-use Filament\Tables\Actions\DeleteAction;
-use Filament\Tables\Actions\DeleteBulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -47,10 +49,24 @@ class MediaAssetResource extends Resource
                         ->required()
                         ->maxLength(255),
 
-                    TextInput::make('file_path')
+                    FileUpload::make('file_path')
                         ->required()
-                        ->label('File Path / URL')
-                        ->maxLength(500)
+                        ->label('File')
+                        ->disk('public')
+                        ->directory(fn () => 'organizations/'.auth()->user()?->organization_id.'/media')
+                        ->acceptedFileTypes([
+                            'image/jpeg',
+                            'image/png',
+                            'image/gif',
+                            'image/webp',
+                            'video/mp4',
+                            'video/webm',
+                            'text/html',
+                            'application/pdf',
+                        ])
+                        ->maxSize(20480)
+                        ->downloadable()
+                        ->openable()
                         ->columnSpanFull(),
 
                     Select::make('file_type')
@@ -77,6 +93,12 @@ class MediaAssetResource extends Resource
     {
         return $table
             ->columns([
+                ImageColumn::make('file_path')
+                    ->disk('public')
+                    ->label('Preview')
+                    ->square()
+                    ->toggleable(),
+
                 TextColumn::make('file_name')
                     ->searchable()
                     ->sortable(),

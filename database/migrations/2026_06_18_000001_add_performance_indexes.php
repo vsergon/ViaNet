@@ -52,7 +52,7 @@ return new class extends Migration
 
         // Members - optimize for member lookups
         Schema::table('members', function (Blueprint $table) {
-            $table->index(['organization_id', 'phone_number']);
+            $table->index(['organization_id', 'phone']);
             $table->index(['organization_id', 'email']);
             $table->index(['organization_id', 'status']);
             $table->index(['organization_id', 'created_at']);
@@ -60,8 +60,6 @@ return new class extends Migration
 
         // Vouchers - optimize for voucher queries
         Schema::table('vouchers', function (Blueprint $table) {
-            $table->index(['organization_id', 'code']);
-            $table->index(['organization_id', 'status']);
             $table->index(['organization_id', 'status', 'created_at']);
             $table->index(['organization_id', 'expires_at']);
             $table->index(['code', 'status']);
@@ -69,14 +67,11 @@ return new class extends Migration
 
         // Advertisements - optimize for ad queries
         Schema::table('advertisements', function (Blueprint $table) {
-            $table->index(['organization_id', 'status']);
-            $table->index(['organization_id', 'start_date', 'end_date']);
             $table->index(['organization_id', 'created_at']);
         });
 
         // Campaigns - optimize for campaign queries
         Schema::table('campaigns', function (Blueprint $table) {
-            $table->index(['organization_id', 'status']);
             $table->index(['organization_id', 'start_date', 'end_date']);
             $table->index(['organization_id', 'created_at']);
         });
@@ -92,14 +87,13 @@ return new class extends Migration
         Schema::table('portal_activity_logs', function (Blueprint $table) {
             $table->index(['organization_id', 'created_at']);
             $table->index(['wifi_session_id', 'created_at']);
-            $table->index(['organization_id', 'activity_type', 'created_at']);
+            $table->index(['organization_id', 'event_type', 'created_at']);
         });
 
         // Terms Acceptances - optimize for compliance queries
         Schema::table('terms_acceptances', function (Blueprint $table) {
             $table->index(['organization_id', 'created_at']);
-            $table->index(['member_id', 'created_at']);
-            $table->index(['organization_id', 'terms_version', 'created_at']);
+            $table->index(['wifi_session_id', 'created_at']);
         });
 
         // Access Profiles - optimize for profile lookups
@@ -110,7 +104,6 @@ return new class extends Migration
 
         // Routers - optimize for router queries
         Schema::table('routers', function (Blueprint $table) {
-            $table->index(['organization_id', 'status']);
             $table->index(['organization_id', 'created_at']);
             $table->index(['ip_address']);
         });
@@ -162,7 +155,7 @@ return new class extends Migration
 
         // Members
         Schema::table('members', function (Blueprint $table) {
-            $table->dropIndex(['organization_id', 'phone_number']);
+            $table->dropIndex(['organization_id', 'phone']);
             $table->dropIndex(['organization_id', 'email']);
             $table->dropIndex(['organization_id', 'status']);
             $table->dropIndex(['organization_id', 'created_at']);
@@ -170,8 +163,6 @@ return new class extends Migration
 
         // Vouchers
         Schema::table('vouchers', function (Blueprint $table) {
-            $table->dropIndex(['organization_id', 'code']);
-            $table->dropIndex(['organization_id', 'status']);
             $table->dropIndex(['organization_id', 'status', 'created_at']);
             $table->dropIndex(['organization_id', 'expires_at']);
             $table->dropIndex(['code', 'status']);
@@ -179,14 +170,11 @@ return new class extends Migration
 
         // Advertisements
         Schema::table('advertisements', function (Blueprint $table) {
-            $table->dropIndex(['organization_id', 'status']);
-            $table->dropIndex(['organization_id', 'start_date', 'end_date']);
             $table->dropIndex(['organization_id', 'created_at']);
         });
 
         // Campaigns
         Schema::table('campaigns', function (Blueprint $table) {
-            $table->dropIndex(['organization_id', 'status']);
             $table->dropIndex(['organization_id', 'start_date', 'end_date']);
             $table->dropIndex(['organization_id', 'created_at']);
         });
@@ -202,14 +190,13 @@ return new class extends Migration
         Schema::table('portal_activity_logs', function (Blueprint $table) {
             $table->dropIndex(['organization_id', 'created_at']);
             $table->dropIndex(['wifi_session_id', 'created_at']);
-            $table->dropIndex(['organization_id', 'activity_type', 'created_at']);
+            $table->dropIndex(['organization_id', 'event_type', 'created_at']);
         });
 
         // Terms Acceptances
         Schema::table('terms_acceptances', function (Blueprint $table) {
             $table->dropIndex(['organization_id', 'created_at']);
-            $table->dropIndex(['member_id', 'created_at']);
-            $table->dropIndex(['organization_id', 'terms_version', 'created_at']);
+            $table->dropIndex(['wifi_session_id', 'created_at']);
         });
 
         // Access Profiles
@@ -220,7 +207,6 @@ return new class extends Migration
 
         // Routers
         Schema::table('routers', function (Blueprint $table) {
-            $table->dropIndex(['organization_id', 'status']);
             $table->dropIndex(['organization_id', 'created_at']);
             $table->dropIndex(['ip_address']);
         });

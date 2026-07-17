@@ -6,15 +6,17 @@ use App\Filament\OrgAdmin\Resources\PortalPageResource\Pages\CreatePortalPage;
 use App\Filament\OrgAdmin\Resources\PortalPageResource\Pages\EditPortalPage;
 use App\Filament\OrgAdmin\Resources\PortalPageResource\Pages\ListPortalPages;
 use App\Models\PortalPage;
-use Filament\Forms\Components\KeyValue;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Tables\Actions\BulkActionGroup;
-use Filament\Tables\Actions\DeleteBulkAction;
-use Filament\Tables\Actions\EditAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -70,12 +72,41 @@ class PortalPageResource extends Resource
                 ]),
 
             Section::make('Page Content')
-                ->description('Key-value content blocks (e.g. headline, body_text, footer_text).')
+                ->description('Structured content used by the organization portal.')
+                ->columns(2)
                 ->schema([
-                    KeyValue::make('content')
-                        ->keyLabel('Content Key')
-                        ->valueLabel('Content Value')
-                        ->addActionLabel('Add Content Block'),
+                    TextInput::make('content.headline')
+                        ->label('Headline')
+                        ->maxLength(160)
+                        ->columnSpanFull(),
+
+                    Textarea::make('content.subtitle')
+                        ->label('Subtitle')
+                        ->rows(3)
+                        ->maxLength(500)
+                        ->columnSpanFull(),
+
+                    RichEditor::make('content.body')
+                        ->label('Body Content')
+                        ->columnSpanFull(),
+
+                    TextInput::make('content.primary_button_text')
+                        ->label('Primary Button Text')
+                        ->maxLength(80),
+
+                    TextInput::make('content.support_text')
+                        ->label('Support Text')
+                        ->maxLength(160),
+
+                    FileUpload::make('content.background_image')
+                        ->label('Background Image')
+                        ->disk('public')
+                        ->directory(fn () => 'organizations/'.auth()->user()?->organization_id.'/portal-pages')
+                        ->image()
+                        ->imageEditor()
+                        ->maxSize(5120)
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                        ->columnSpanFull(),
                 ]),
         ]);
     }

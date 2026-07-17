@@ -9,8 +9,13 @@ use App\Filament\OrgAdmin\Resources\NoticeResource\Pages\EditNotice;
 use App\Filament\OrgAdmin\Resources\NoticeResource\Pages\ListNotices;
 use App\Models\Notice;
 use Filament\Forms;
-use Filament\Forms\Form;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 
@@ -34,11 +39,11 @@ class NoticeResource extends Resource
         return auth()->user()?->isOrganizationAdmin() ?? false;
     }
 
-    public static function form(Form $form): Form
+    public static function form(Schema $schema): Schema
     {
-        return $form
+        return $schema
             ->schema([
-                Forms\Components\Section::make('Notice Details')
+                Section::make('Notice Details')
                     ->columns(2)
                     ->schema([
                         Forms\Components\TextInput::make('title')
@@ -47,12 +52,12 @@ class NoticeResource extends Resource
 
                         Forms\Components\Select::make('category')
                             ->required()
-                            ->options(collect(NoticeCategory::cases())->pluck('label', 'value'))
+                            ->options(collect(NoticeCategory::cases())->mapWithKeys(fn ($case) => [$case->value => $case->getLabel()]))
                             ->default(NoticeCategory::GENERAL->value),
 
                         Forms\Components\Select::make('priority')
                             ->required()
-                            ->options(collect(NoticePriority::cases())->pluck('label', 'value'))
+                            ->options(collect(NoticePriority::cases())->mapWithKeys(fn ($case) => [$case->value => $case->getLabel()]))
                             ->default(NoticePriority::NORMAL->value),
 
                         Forms\Components\Select::make('status')
@@ -65,14 +70,14 @@ class NoticeResource extends Resource
                             ->default('draft'),
                     ]),
 
-                Forms\Components\Section::make('Content')
+                Section::make('Content')
                     ->schema([
                         Forms\Components\RichEditor::make('content')
                             ->required()
                             ->columnSpanFull(),
                     ]),
 
-                Forms\Components\Section::make('Scheduling')
+                Section::make('Scheduling')
                     ->description('Set when this notice should be published and when it should expire.')
                     ->columns(2)
                     ->schema([
@@ -142,10 +147,10 @@ class NoticeResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('category')
-                    ->options(collect(NoticeCategory::cases())->pluck('label', 'value')),
+                    ->options(collect(NoticeCategory::cases())->mapWithKeys(fn ($case) => [$case->value => $case->getLabel()])),
 
                 Tables\Filters\SelectFilter::make('priority')
-                    ->options(collect(NoticePriority::cases())->pluck('label', 'value')),
+                    ->options(collect(NoticePriority::cases())->mapWithKeys(fn ($case) => [$case->value => $case->getLabel()])),
 
                 Tables\Filters\SelectFilter::make('status')
                     ->options([
@@ -158,12 +163,12 @@ class NoticeResource extends Resource
                     ->query(fn ($query) => $query->published()),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                EditAction::make(),
+                DeleteAction::make(),
             ])
             ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
                 ]),
             ])
             ->defaultSort('publish_at', 'desc');

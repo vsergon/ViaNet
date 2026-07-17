@@ -9,15 +9,15 @@ use Illuminate\Support\Str;
 
 class MediaLibraryService
 {
-    public function upload(UploadedFile $file, int $organizationId, string $folder = 'media'): MediaAsset
+    public function upload(UploadedFile $file, string $organizationId, string $folder = 'media'): MediaAsset
     {
         $fileName = Str::uuid().'.'.$file->getClientOriginalExtension();
-        $filePath = $file->storeAs($folder, $fileName, 'public');
+        $filePath = $file->storeAs("organizations/{$organizationId}/{$folder}", $fileName, 'public');
 
         $asset = MediaAsset::create([
             'organization_id' => $organizationId,
             'file_name' => $file->getClientOriginalName(),
-            'file_path' => Storage::url($filePath),
+            'file_path' => $filePath,
             'file_type' => $file->getClientMimeType(),
             'file_size' => $file->getSize(),
         ]);
@@ -27,13 +27,12 @@ class MediaLibraryService
 
     public function delete(MediaAsset $asset): bool
     {
-        $filePath = str_replace('/storage/', '', $asset->file_path);
-        Storage::disk('public')->delete($filePath);
+        Storage::disk('public')->delete($asset->file_path);
 
         return $asset->delete();
     }
 
-    public function getOrganizationAssets(int $organizationId, ?string $type = null)
+    public function getOrganizationAssets(string $organizationId, ?string $type = null)
     {
         $query = MediaAsset::where('organization_id', $organizationId);
 

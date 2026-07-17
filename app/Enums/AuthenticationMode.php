@@ -9,6 +9,8 @@ enum AuthenticationMode: string
     case AdPlusLogin = 'ad_plus_login';
     case GuestOnly = 'guest_only';
     case MemberOnly = 'member_only';
+    case Payment = 'payment';
+    case PaymentPlusAd = 'payment_plus_ad';
 
     /**
      * Whether this mode grants access to guests (without member credentials).
@@ -16,7 +18,7 @@ enum AuthenticationMode: string
     public function allowsGuest(): bool
     {
         return match ($this) {
-            self::AdOnly, self::GuestOnly, self::AdPlusLogin => true,
+            self::AdOnly, self::GuestOnly, self::AdPlusLogin, self::Payment, self::PaymentPlusAd => true,
             self::MemberLogin, self::MemberOnly => false,
         };
     }
@@ -28,7 +30,7 @@ enum AuthenticationMode: string
     {
         return match ($this) {
             self::MemberLogin, self::AdPlusLogin, self::MemberOnly => true,
-            self::AdOnly, self::GuestOnly => false,
+            self::AdOnly, self::GuestOnly, self::Payment, self::PaymentPlusAd => false,
         };
     }
 
@@ -38,7 +40,18 @@ enum AuthenticationMode: string
     public function requiresAdForGuest(): bool
     {
         return match ($this) {
-            self::AdOnly, self::AdPlusLogin => true,
+            self::AdOnly, self::AdPlusLogin, self::PaymentPlusAd => true,
+            default => false,
+        };
+    }
+
+    /**
+     * Whether this mode requires payment for access.
+     */
+    public function requiresPayment(): bool
+    {
+        return match ($this) {
+            self::Payment, self::PaymentPlusAd => true,
             default => false,
         };
     }
@@ -51,6 +64,8 @@ enum AuthenticationMode: string
             self::AdPlusLogin => 'Ad + Login',
             self::GuestOnly => 'Guest Only',
             self::MemberOnly => 'Members Only',
+            self::Payment => 'Payment Only',
+            self::PaymentPlusAd => 'Payment + Ad',
         };
     }
 }

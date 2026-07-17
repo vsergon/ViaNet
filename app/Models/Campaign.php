@@ -38,8 +38,7 @@ class Campaign extends Model
 
     public function advertisements(): BelongsToMany
     {
-        return $this->belongsToMany(Advertisement::class, 'campaign_advertisements')
-            ->withPivotValue('organization_id', $this->organization_id);
+        return $this->belongsToMany(Advertisement::class, 'campaign_advertisements');
     }
 
     public function attachAdvertisement(Advertisement $advertisement): void
